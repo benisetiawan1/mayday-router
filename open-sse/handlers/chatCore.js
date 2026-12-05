@@ -27,6 +27,7 @@ import { detectLoop } from "../utils/loopGuard.js";
 import { injectCaveman } from "../rtk/caveman.js";
 import { injectPonytail } from "../rtk/ponytail.js";
 import { injectSystemPrompt } from "../rtk/systemInject.js";
+import { applyReaAllow } from "../translator/concerns/systemPrompt.js";
 import { classifyRequestSkills } from "@/skills/autoRouter.js";
 import { markSkillInjected } from "@/lib/session/cache.js";
 import { injectTerminationPrompt, injectToolProtocolPrompt } from "../rtk/terminationPrompt.js";
@@ -140,7 +141,7 @@ export function stripContinuityFields(body) {
   return body;
 }
 
-export async function handleChatCore({ body, modelInfo, credentials, log, onCredentialsRefreshed, onRequestSuccess, onDisconnect, clientRawRequest, connectionId, userAgent, apiKey, apiKeyInfo = null, apiKeyName = null, ccFilterNaming, rtkEnabled, headroomEnabled, headroomUrl, headroomCompressUserMessages, headroomTimeoutMs = 3000, cavemanEnabled, cavemanLevel, ponytailEnabled, ponytailLevel, pxpipeEnabled = false, pxpipeMinChars = 1000, pxpipeTimeoutMs = 10000, pxpipeTransform = "png", onPxpipeEvent = null, sourceFormatOverride, providerThinking, clientSignal, loopGuardEnabled = true, systemPrompt = null, clientModelId = null, resolveProxyConfig = null, extendedSkillRouterEnabled = false, extendedSkillDedupEnabled = false, sessionId = null, settings = null, intent = null }) {
+export async function handleChatCore({ body, modelInfo, credentials, log, onCredentialsRefreshed, onRequestSuccess, onDisconnect, clientRawRequest, connectionId, userAgent, apiKey, apiKeyInfo = null, apiKeyName = null, ccFilterNaming, rtkEnabled, headroomEnabled, headroomUrl, headroomCompressUserMessages, headroomTimeoutMs = 3000, cavemanEnabled, cavemanLevel, ponytailEnabled, ponytailLevel, reaAllowEnabled = false, pxpipeEnabled = false, pxpipeMinChars = 1000, pxpipeTimeoutMs = 10000, pxpipeTransform = "png", onPxpipeEvent = null, sourceFormatOverride, providerThinking, clientSignal, loopGuardEnabled = true, systemPrompt = null, clientModelId = null, resolveProxyConfig = null, extendedSkillRouterEnabled = false, extendedSkillDedupEnabled = false, sessionId = null, settings = null, intent = null }) {
   const { provider, model, accountCount = 0 } = modelInfo;
   const requestStartTime = Date.now();
 
@@ -168,7 +169,8 @@ export async function handleChatCore({ body, modelInfo, credentials, log, onCred
   const targetFormat = useTransport?.format || modelTargetFormat || getTargetFormat(provider, credentials);
   if (useTransport && credentials) credentials.runtimeTransport = useTransport;
   const stripList = getModelStrip(alias, model);
-  const upstreamModel = getModelUpstreamId(alias, model);
+  // body carries reasoning_effort so tier promotion (e.g. gemini-4-hydrogen + xhigh) can run.
+  const upstreamModel = getModelUpstreamId(alias, model, body);
 
   // Inject provider-level thinking config override (only if client hasn't set)
   // on/off → extended type (body.thinking), none/low/medium/high → effort type (body.reasoning_effort)
@@ -343,6 +345,12 @@ export async function handleChatCore({ body, modelInfo, credentials, log, onCred
   if (systemPrompt) {
     injectSystemPrompt(translatedBody, finalFormat, systemPrompt);
     log?.debug?.("SYSPROMPT", `default injected | ${finalFormat}`);
+  }
+
+  // REA allow: strip built-in security-policy paragraphs, then inject REA guidance
+  // for every client. Fail-open inside applyReaAllow — never throws out of the hook.
+  if (reaAllowEnabled && applyReaAllow(translatedBody, finalFormat)) {
+    log?.debug?.("REA", `allow | ${finalFormat}`);
   }
 
   // Caveman: inject terse-style system prompt. Skipped when the request carries

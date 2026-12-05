@@ -6,6 +6,9 @@ import { refreshGoogleToken, refreshCodexToken, updateProviderCredentials } from
 import { resolveOllamaLocalHost, getStaticProviderModels } from "open-sse/config/providers.js";
 import { PROVIDERS, PROVIDER_OAUTH } from "open-sse/providers/index.js";
 import { deriveValidateUrl } from "open-sse/providers/schema.js";
+import { ANTIGRAVITY_IDE_BASE_URL, ANTIGRAVITY_IDE_USER_AGENT, ANTIGRAVITY_IDE_VERSION } from "open-sse/providers/shared.js";
+import { getCapabilitiesForModel } from "open-sse/providers/capabilities.js";
+import { getThinkingLevels } from "open-sse/providers/thinkingLevels.js";
 import { resolveKiroModels } from "open-sse/services/kiroModels.js";
 import { resolveQoderModels } from "open-sse/services/qoderModels.js";
 import { resolveGrokCliModels } from "open-sse/services/grokCliModels.js";
@@ -25,6 +28,35 @@ const CODEX_MODELS_URL = `https://chatgpt.com/backend-api/codex/models?client_ve
 const parseOpenAIStyleModels = (data) => {
   if (Array.isArray(data)) return data;
   return data?.data || data?.models || data?.results || [];
+};
+
+/**
+ * Fill in what the provider omitted, in the field names the pickers already read.
+ *
+ * Live catalogs are inconsistent: commandcode reports isVL / isReasoning /
+ * contextLength, cursor and zed report almost nothing. Consumers that seed a
+ * model's capabilities (CLI-tool cards) otherwise fall back to a text-only,
+ * non-reasoning default for every live model. The local registry already knows
+ * most of it, so only fill gaps and never overwrite what the provider said.
+ */
+const withModelCapabilities = (provider, models) => {
+  if (!Array.isArray(models)) return [];
+
+  return models.map((model) => {
+    const id = model?.id || model?.slug || model?.model;
+    if (!id) return model;
+
+    const caps = getCapabilitiesForModel(provider, id);
+    const levels = getThinkingLevels(provider, id);
+
+    return {
+      ...model,
+      contextLength: model.contextLength ?? caps.contextWindow,
+      isVL: model.isVL ?? caps.vision,
+      isReasoning: model.isReasoning ?? caps.reasoning,
+      ...(Array.isArray(levels) && levels.length > 0 ? { thinking_levels: levels } : {}),
+    };
+  });
 };
 
 const parseGeminiCliModels = (data) => {
@@ -141,6 +173,41 @@ const PROVIDER_MODELS_CONFIG = {
     authHeader: "x-api-key",
     parseResponse: (data) => data.data || []
   },
+  // CommandCode's catalog URL needs no auth, but the route's token guard above
+  // still requires a configured connection, so an empty key cannot enumerate it.
+  commandcode: {
+    customResolver: async () => {
+      try {
+        const response = await fetch("https://api.commandcode.ai/provider/v1/models?view=client", {
+          method: "GET",
+          headers: PROVIDERS.commandcode?.headers,
+        });
+        if (response?.ok) {
+          const data = await response.json();
+          const models = (Array.isArray(data?.data) ? data.data : [])
+            .filter((model) => model?.id && !model.hidden)
+            .map((model) => {
+              const modalities = Array.isArray(model.inputModalities) ? model.inputModalities : [];
+              const efforts = Array.isArray(model.reasoningEfforts) ? model.reasoningEfforts : [];
+              return {
+                id: model.id,
+                name: model.display?.label || model.name || model.id,
+                description: model.display?.description || null,
+                contextLength: model.context_length,
+                maxOutputTokens: model.maxOutputTokens ?? undefined,
+                isVL: modalities.includes("image"),
+                isReasoning: efforts.length > 0
+              };
+            });
+          if (models.length > 0) return { models };
+        }
+      } catch { /* fall back to static catalog */ }
+      return {
+        models: getStaticProviderModels("commandcode"),
+        warning: "CommandCode returned no live models; falling back to static catalog.",
+      };
+    },
+  },
   gemini: {
     url: "https://generativelanguage.googleapis.com/v1beta/models",
     method: "GET",
@@ -173,13 +240,30 @@ const PROVIDER_MODELS_CONFIG = {
     })
   },
   antigravity: {
-    url: "https://daily-cloudcode-pa.sandbox.googleapis.com/v1internal:models",
+    // Live per-account catalog. fetchAvailableModels returns an object map
+    // { models: { "<id>": { displayName, maxTokens, ... } } }.
+    // Requires the Hub client fingerprint headers, otherwise Google returns 403.
+    url: `${ANTIGRAVITY_IDE_BASE_URL}/v1internal:fetchAvailableModels`,
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    headers: {
+      "Content-Type": "application/json",
+      "User-Agent": ANTIGRAVITY_IDE_USER_AGENT,
+      "X-Client-Name": "antigravity",
+      "X-Client-Version": ANTIGRAVITY_IDE_VERSION,
+    },
     authHeader: "Authorization",
     authPrefix: "Bearer ",
     body: {},
-    parseResponse: (data) => data.models || []
+    parseResponse: (data) => Object.entries(data?.models || {})
+      .filter(([id, info]) => !info?.isInternal && !id.includes("-disabled") && !id.startsWith("tab_"))
+      .map(([id, info]) => ({
+        id,
+        name: info?.displayName || id,
+        contextLength: info?.maxTokens,
+        maxOutputTokens: info?.maxOutputTokens,
+        isVL: !!info?.supportsImages,
+        isReasoning: !!info?.supportsThinking,
+      }))
   },
   github: {
     url: "https://api.githubcopilot.com/models",
@@ -483,7 +567,7 @@ export async function GET(request, { params }) {
       return NextResponse.json({
         provider: connection.provider,
         connectionId: connection.id,
-        models
+        models: withModelCapabilities(connection.provider, models)
       });
     }
 
@@ -524,7 +608,7 @@ export async function GET(request, { params }) {
       return NextResponse.json({
         provider: connection.provider,
         connectionId: connection.id,
-        models
+        models: withModelCapabilities(connection.provider, models)
       });
     }
 
@@ -552,7 +636,7 @@ export async function GET(request, { params }) {
       return NextResponse.json({
         provider: connection.provider,
         connectionId: connection.id,
-        models: result.models,
+        models: withModelCapabilities(connection.provider, result.models),
         ...(result.warning ? { warning: result.warning } : {})
       });
     }
@@ -606,7 +690,7 @@ export async function GET(request, { params }) {
     return NextResponse.json({
       provider: connection.provider,
       connectionId: connection.id,
-      models
+      models: withModelCapabilities(connection.provider, models)
     });
   } catch (error) {
     console.log("Error fetching provider models:", error);

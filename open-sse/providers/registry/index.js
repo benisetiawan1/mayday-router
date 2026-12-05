@@ -151,6 +151,9 @@ import p149 from "./trae.js";
 import p150 from "./windsurf.js";
 import p152 from "./synthetic.js";
 import p153 from "./satupod.js";
+import p154 from "./opendesign-go.js";
+import p155 from "./deeprelay.js";
+import p156 from "./qwencloud.js";
 
 export default [
   p0,
@@ -305,5 +308,8 @@ export default [
   p149,
   p150,
   p152,
-  p153
+  p153,
+  p154,
+  p155,
+  p156
 ];

@@ -38,6 +38,18 @@ export function TtsExampleCard({ providerId }) {
     return "";
   });
 
+  // Live model list (providers with config.modelsEndpoint); null → static list below
+  const [liveModels, setLiveModels] = useState(null);
+  useEffect(() => {
+    if (!config.modelsEndpoint) return;
+    let cancelled = false;
+    fetch(config.modelsEndpoint)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => { if (!cancelled && d?.source === "live" && d.models?.length) setLiveModels(d.models); })
+      .catch(() => {});
+    return () => { cancelled = true; };
+  }, [providerId, config.modelsEndpoint]);
+
   // Form state
   const [input, setInput]               = useState("Hello, this is a text to speech test.");
   const [style, setStyle]               = useState("");
@@ -68,7 +80,7 @@ export function TtsExampleCard({ providerId }) {
     setLocalEndpoint(window.location.origin);
     fetch("/api/keys")
       .then((r) => r.json())
-      // eslint-disable-next-line react-hooks/set-state-in-effect -- async fetch callback.
+       
       .then((d) => { setApiKey((d.keys || []).find((k) => k.isActive !== false)?.key || ""); })
       .catch(() => {});
     fetch("/api/tunnel/status")
@@ -113,9 +125,9 @@ export function TtsExampleCard({ providerId }) {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- derived state from props (model selection); recomputed when model changes.
     setCountryVoices(voices);
     if (voices.length) {
-      // eslint-disable-next-line react-hooks/set-state-in-effect -- derived state from props.
+       
       setSelectedVoice(voices[0].id);
-      // eslint-disable-next-line react-hooks/set-state-in-effect -- derived state from props.
+       
       setSelectedVoiceName(voices[0].name || voices[0].id);
     }
   }, [selectedModel]);
@@ -283,7 +295,8 @@ export function TtsExampleCard({ providerId }) {
               >
                 {(() => {
                   const ttsModels = getModelsByProviderId(providerId).filter(m => getModelKind(m) === "tts");
-                  return (ttsModels.length ? ttsModels : getModelsByProviderId(config.modelKey) || []).map((m) => (
+                  const list = (config.modelsEndpoint && liveModels) || (ttsModels.length ? ttsModels : getModelsByProviderId(config.modelKey) || []);
+                  return list.map((m) => (
                     <option key={m.id} value={m.id}>{m.name || m.id}</option>
                   ));
                 })()}

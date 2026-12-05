@@ -3,6 +3,62 @@
 All notable changes to Mayday Router are documented here. Format follows
 [Keep a Changelog](https://keepachangelog.com/).
 
+## 1.2.19 (2026-12-05)
+
+Full upstream port of **9router v0.5.119 → v0.5.123** (35 commits) plus the
+model-line baseline it depends on.
+
+### Added
+- **Gemini 4 model line** (Carbon/Argon/Hydrogen/Neon) across registry,
+  capabilities, pricing, thinking tiers, MITM synonyms, CLI aliases and usage
+  lists — including Hydrogen long decode (continuation hops up to 1M output)
+  and prompt-rejection recovery (bare `RESOURCE_EXHAUSTED` 429s now map to 400
+  instead of triggering quota refresh + account cooldown).
+- **Claude 5.5 tiers** (Sonnet/Opus, incl. `-max`) and **Codex GPT 6.1/6.2**
+  Sol/Terra/Astra with the `responsesLite` executor path.
+- **Kiro identity Kiro IDE 1.4.154** on every call (inference, token refresh,
+  usage, OAuth, tests) via shared `kiroClient`/`kiroIdentity` modules, plus the
+  CreateResponse `/v1/responses` fallback on 429 `USER_REQUEST_RATE_EXCEEDED`
+  (env `MAYDAY_KIRO_CREATE_RESPONSE`).
+- **Antigravity live model catalog** (`v1internal:fetchAvailableModels` with Hub
+  fingerprint headers), `withModelCapabilities()` gap-fill and `commandcode`
+  live catalog on `/api/providers/[id]/models`.
+- **Weekly Antigravity quota overlay** (`antigravity-weekly.js`) and family/
+  tier-aware quota lookup (`getAntigravityModelQuota`) used by the 409/429
+  handler and the auth pre-filter.
+- **REA allow prompt** toggle in Token Saver (default off, fail-open).
+- **ElevenLabs TTS refresh**: GA model list (`eleven_v4`/`v4_turbo`/`v3`),
+  live model endpoint, `output_format` mapping, OpenAI `options.voice`.
+- **NVIDIA embedding `input_type`** pipeline (`embeddingParams`, `modelParams`)
+  with 8 live embed models.
+- **New providers**: DeepRelay, OpenDesign Go, QwenCloud (registry, usage
+  handlers, icons) and Alibaba Token Plan dual-endpoint transports.
+- Cloudflare AI model catalog prune + active replacements (llama-4-scout,
+  deepseek-v4.1-flash, glm-5.3, gpt-oss, qwen3.8…).
+
+### Fixed
+- Mistral array `content` now emits string `text_delta` on Claude-format
+  streams; Mistral thinking parts extract to `thinking_delta`.
+- Antigravity `readBodyOnce` — retry/error parsing no longer reads an empty
+  body on the MITM bypass path; streaming requests send `Accept: text/event-stream`.
+- Antigravity fingerprint unified to `hub/2.33.0` (was split across
+  `ide/2.11.0` and mitm `1.23.2`) with a shape-preserving UA builder.
+- Gemini 4 requests drop removed sampling params and order
+  functionResponse-last after content merges.
+- `getModelUpstreamId` receives the client body so reasoning-effort → tier
+  promotion works for bare ids; thinking-level suffix `(max)` stripped before
+  capability lookups (combo seats + `/v1/models`).
+- `mergeUsage` prefers the delta `input_tokens` when cache fields appear only
+  in later chunks (Alibaba Token Plan accounting).
+- `opencode-go` validation probe sends `x-opencode-session`.
+- Cloudflare worker deploy uses a hand-built multipart body.
+- Usage charts format billion/trillion token counts.
+- Kiro/Kimi/NVIDIA/Mistral capability and catalog rows corrected (Kimi K3.1
+  1M window, Nemotron 3 Ultra 1M + tools, Mistral Large 4 1M).
+
+### Security
+- Bump `node-forge` to `^1.4.3`.
+
 ## 1.2.18 (2026-11-25)
 
 ### Fixed

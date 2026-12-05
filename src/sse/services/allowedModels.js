@@ -599,7 +599,8 @@ async function buildConnectedProviderIds(providerId, conn, kindFilter, customMod
 
     const caps = liveCapabilitiesById.get(modelId)
       || capabilitiesFromServiceKind(customKind || liveKind)
-      || (kind === LLM_KIND ? getCapabilitiesForModel(providerId, modelId) : null);
+      // Strip a trailing thinking-level override like "(max)" before lookup — not part of the id.
+      || (kind === LLM_KIND ? getCapabilitiesForModel(providerId, modelId.replace(/\([^()]+\)\s*$/, "").trim()) : null);
     if (caps) entry.capabilities = caps;
 
     entries.push(entry);

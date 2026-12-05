@@ -22,6 +22,7 @@ import { buildClineHeaders } from "@/shared/utils/clineAuth";
 import { validateAgentRouterConnection } from "open-sse/executors/agentrouter.js";
 import { getKimchiUserAgent } from "open-sse/utils/kimchiUserAgent.js";
 import { assertValidKiroRegion } from "open-sse/config/awsRegion.js";
+import { buildKiroIdentityHeaders } from "open-sse/shared/kiroIdentity.js";
 import { deriveValidateUrl } from "open-sse/providers/schema.js";
 
 // OAuth provider test endpoints
@@ -319,7 +320,7 @@ async function refreshOAuthToken(connection) {
       }
       const response = await fetch(KIRO_CONFIG.socialRefreshUrl, {
         method: "POST",
-        headers: { "Content-Type": "application/json", "User-Agent": "kiro-cli/1.0.0" },
+        headers: { "Content-Type": "application/json", ...buildKiroIdentityHeaders({ refreshToken }) },
         body: JSON.stringify({ refreshToken }),
       });
       if (!response.ok) return null;

@@ -22,6 +22,7 @@ export default function TokenSaverClient() {
   const [cavemanLevel, setCavemanLevel] = useState("full");
   const [ponytailEnabled, setPonytailEnabled] = useState(false);
   const [ponytailLevel, setPonytailLevel] = useState("full");
+  const [reaAllowEnabled, setReaAllowEnabled] = useState(false);
   const [codeAware, setCodeAware] = useState(false);
   const [kompress, setKompress] = useState(true);
   const [pxpipeEnabled, setPxpipeEnabled] = useState(false);
@@ -145,6 +146,11 @@ export default function TokenSaverClient() {
     patchSetting({ ponytailLevel: level });
   };
 
+  const handleReaAllowEnabled = (value) => {
+    setReaAllowEnabled(value);
+    patchSetting({ reaAllowEnabled: value });
+  };
+
   const togglePendingExtra = (extra) => {
     setPendingExtras((current) =>
       current.includes(extra)
@@ -206,6 +212,7 @@ export default function TokenSaverClient() {
           setCavemanLevel(data.cavemanLevel || "full");
           setPonytailEnabled(!!data.ponytailEnabled);
           setPonytailLevel(data.ponytailLevel || "full");
+          setReaAllowEnabled(!!data.reaAllowEnabled);
           setPxpipeEnabled(!!data.pxpipeEnabled);
           if (typeof data.pxpipeMinChars === "number") setPxpipeMinChars(data.pxpipeMinChars);
           setGuards({
@@ -284,6 +291,8 @@ export default function TokenSaverClient() {
         handlePonytailLevel={handlePonytailLevel}
         ponytailLevel={ponytailLevel}
         handlePonytailEnabled={handlePonytailEnabled}
+        reaAllowEnabled={reaAllowEnabled}
+        handleReaAllowEnabled={handleReaAllowEnabled}
         pxpipeStatusLabel={pxpipeStatusLabel}
         setShowPxpipeModal={setShowPxpipeModal}
         pxpipeStatus={pxpipeStatus}
@@ -293,7 +302,7 @@ export default function TokenSaverClient() {
 
       <div className="panel">
         <div className="panel-head">
-          <span className="t"><b>06</b> · Guards & Shields</span>
+          <span className="t"><b>07</b> · Guards & Shields</span>
         </div>
         <div className="spec">
           <div className="kv">

@@ -3,6 +3,19 @@ import { HTTP_STATUS } from "../config/runtimeConfig.js";
 import { getExecutor } from "../executors/index.js";
 import { refreshWithRetry } from "../services/tokenRefresh.js";
 import { getEmbeddingAdapter } from "./embeddingProviders/index.js";
+import { PROVIDER_ID_TO_ALIAS, getModelParams } from "../config/providerModels.js";
+import { resolveInputType } from "../config/embeddingParams.js";
+
+/**
+ * Resolve `input_type` for models that declare it (registry `models[].params`).
+ * NVIDIA's asymmetric embedding models answer HTTP 400 when it is missing.
+ * The client value wins when it is one of the accepted values; anything else
+ * (empty, unknown) falls back to the default.
+ */
+function resolveDeclaredInputType(provider, model, body) {
+  const alias = PROVIDER_ID_TO_ALIAS[provider] || provider;
+  return resolveInputType(getModelParams(alias, model), body?.input_type);
+}
 
 /**
  * Core embeddings handler — orchestrator only. Provider-specific URL/headers/body/normalize
@@ -38,15 +51,20 @@ export async function handleEmbeddingsCore({
   }
 
   const ctx = { input };
+  // Models that declare extra request params (e.g. NVIDIA's asymmetric embedding
+  // models need `input_type`) — resolved once here so the 401/403 retry below
+  // reuses the same payload.
+  const inputType = resolveDeclaredInputType(provider, model, body);
   const url = adapter.buildUrl(model, credentials, ctx);
   const headers = adapter.buildHeaders(credentials, ctx);
   const requestBody = adapter.buildBody(model, {
     input,
     encoding_format: body.encoding_format || "float",
     dimensions: body.dimensions,
+    ...(inputType ? { input_type: inputType } : {}),
   });
 
-  log?.debug?.("EMBEDDINGS", `${provider.toUpperCase()} | ${model} | input_type=${Array.isArray(input) ? `array[${input.length}]` : "string"}`);
+  log?.debug?.("EMBEDDINGS", `${provider.toUpperCase()} | ${model} | input=${Array.isArray(input) ? `array[${input.length}]` : "string"}${inputType ? ` | input_type=${inputType}` : ""}`);
 
   let providerResponse;
   try {

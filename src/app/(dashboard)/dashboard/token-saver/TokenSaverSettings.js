@@ -35,6 +35,8 @@ export default function TokenSaverSettings({
   handlePonytailLevel,
   ponytailLevel,
   handlePonytailEnabled,
+  reaAllowEnabled,
+  handleReaAllowEnabled,
   pxpipeStatusLabel,
   setShowPxpipeModal,
   pxpipeStatus,
@@ -312,10 +314,45 @@ export default function TokenSaverSettings({
         )}
       </div>
 
-      {/* 05 · PXPIPE */}
+      {/* 05 · REA allow */}
       <div className="panel">
         <div className="panel-head">
-          <span className="t"><b>05</b> · PXPIPE</span>
+          <span className="t"><b>05</b> · REA allow</span>
+          <div className="acts">
+            <Toggle
+              checked={reaAllowEnabled}
+              onChange={() => handleReaAllowEnabled(!reaAllowEnabled)}
+              aria-label="REA allow"
+              title="Strip built-in security-policy paragraphs, inject REA guidance"
+            />
+          </div>
+        </div>
+        <div className="spec">
+          <div className="kv">
+            <div className="k">
+              REA allow{" "}
+              <a
+                href="https://github.com/morluto/rea"
+                target="_blank"
+                rel="noreferrer"
+                className="text-primary underline hover:opacity-80"
+              >
+                (morluto/rea)
+              </a>
+            </div>
+            <div className="v muted">
+              {reaAllowEnabled ? "on" : "off"} · Replaces the built-in
+              security-policy paragraphs with REA reverse-engineering guidance
+              and injects it into requests that carry none
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* 06 · PXPIPE */}
+      <div className="panel">
+        <div className="panel-head">
+          <span className="t"><b>06</b> · PXPIPE</span>
           <div className="acts">
             <Toggle
               checked={pxpipeEnabled}

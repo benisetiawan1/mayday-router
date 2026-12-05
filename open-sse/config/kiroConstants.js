@@ -24,6 +24,10 @@ export const KIRO_TOOL_NAME_MAX_LENGTH = 64;
 export const KIRO_TOOL_DESCRIPTION_MAX_LENGTH = 10237;
 export const KIRO_TOOL_ID_MAX_LENGTH = 64;
 
+// Regions the Kiro runtime data plane serves. Only one of these may be spliced
+// into the hostname that receives the bearer token (CreateResponse /v1/responses).
+export const KIRO_RUNTIME_REGIONS = new Set(["us-east-1", "eu-central-1"]);
+
 /** Resolve a Kiro model after consuming the generic model(level) suffix. */
 export function resolveKiroModelIntent(model) {
   const { cleanModel, override } = parseSuffix(model);

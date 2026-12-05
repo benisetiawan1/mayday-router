@@ -51,6 +51,8 @@ const DEFAULT_SETTINGS = {
   cavemanLevel: "full",
   ponytailEnabled: false,
   ponytailLevel: "full",
+  // REA allow: replace built-in security-policy paragraphs with REA guidance.
+  reaAllowEnabled: false,
   // Extended features — all default OFF (adopted from 9router-extended, safe subset)
   extendedSkillRouterEnabled: false,
   extendedSkillDedupEnabled: false,

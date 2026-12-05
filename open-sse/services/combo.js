@@ -90,7 +90,9 @@ export function reorderByCapabilities(models, required) {
   const tierOf = (m) => {
     const slash = typeof m === "string" ? m.indexOf("/") : -1;
     const provider = slash > 0 ? m.slice(0, slash) : "";
-    const model = slash > 0 ? m.slice(slash + 1) : m;
+    // Strip a trailing thinking-level override like "(max)" — it is not part of
+    // the model id, otherwise the capability lookup misses and falls to default.
+    const model = (slash > 0 ? m.slice(slash + 1) : m).replace(/\([^()]+\)\s*$/, "").trim();
     const caps = getCapabilitiesForModel(provider, model);
     if (!hard.every((c) => caps[c] === true)) return 2;
     return soft.every((c) => caps[c] === true) ? 0 : 1;
