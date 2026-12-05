@@ -240,30 +240,36 @@ const PROVIDER_MODELS_CONFIG = {
     })
   },
   antigravity: {
-    // Live per-account catalog. fetchAvailableModels returns an object map
+    // Live per-account catalog with refresh-on-401: Google rejects expired
+    // OAuth access tokens, and the generic path never refreshes them.
+    // fetchAvailableModels returns an object map
     // { models: { "<id>": { displayName, maxTokens, ... } } }.
     // Requires the Hub client fingerprint headers, otherwise Google returns 403.
-    url: `${ANTIGRAVITY_IDE_BASE_URL}/v1internal:fetchAvailableModels`,
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      "User-Agent": ANTIGRAVITY_IDE_USER_AGENT,
-      "X-Client-Name": "antigravity",
-      "X-Client-Version": ANTIGRAVITY_IDE_VERSION,
-    },
-    authHeader: "Authorization",
-    authPrefix: "Bearer ",
-    body: {},
-    parseResponse: (data) => Object.entries(data?.models || {})
-      .filter(([id, info]) => !info?.isInternal && !id.includes("-disabled") && !id.startsWith("tab_"))
-      .map(([id, info]) => ({
-        id,
-        name: info?.displayName || id,
-        contextLength: info?.maxTokens,
-        maxOutputTokens: info?.maxOutputTokens,
-        isVL: !!info?.supportsImages,
-        isReasoning: !!info?.supportsThinking,
-      }))
+    customResolver: buildOAuthResolver({
+      refreshFn: (conn) => refreshGoogleToken(conn.refreshToken, PROVIDERS.antigravity.clientId, PROVIDERS.antigravity.clientSecret),
+      fetchFn: (token) => fetch(`${ANTIGRAVITY_IDE_BASE_URL}/v1internal:fetchAvailableModels`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "User-Agent": ANTIGRAVITY_IDE_USER_AGENT,
+          "X-Client-Name": "antigravity",
+          "X-Client-Version": ANTIGRAVITY_IDE_VERSION,
+          "Authorization": `Bearer ${token}`,
+        },
+        body: "{}",
+      }),
+      parseFn: (data) => Object.entries(data?.models || {})
+        .filter(([id, info]) => !info?.isInternal && !id.includes("-disabled") && !id.startsWith("tab_"))
+        .map(([id, info]) => ({
+          id,
+          name: info?.displayName || id,
+          contextLength: info?.maxTokens,
+          maxOutputTokens: info?.maxOutputTokens,
+          isVL: !!info?.supportsImages,
+          isReasoning: !!info?.supportsThinking,
+        })),
+      errorLabel: "Failed to fetch Antigravity models",
+    }),
   },
   github: {
     url: "https://api.githubcopilot.com/models",

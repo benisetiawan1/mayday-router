@@ -3,6 +3,16 @@
 All notable changes to Mayday Router are documented here. Format follows
 [Keep a Changelog](https://keepachangelog.com/).
 
+## 1.2.20 (2026-12-05)
+
+### Fixed
+- Antigravity "Fetch models" failed with `401 UNAUTHENTICATED`: the models
+  route sent the stored OAuth access token as-is with no refresh-on-401, and
+  Google rejects expired tokens. The `antigravity` entry now uses the shared
+  `buildOAuthResolver` (refresh via `refreshGoogleToken` + persist), matching
+  the gemini-cli/codex pattern — expired tokens are renewed automatically on
+  fetch.
+
 ## 1.2.19 (2026-12-05)
 
 Full upstream port of **9router v0.5.119 → v0.5.123** (35 commits) plus the
